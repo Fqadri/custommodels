@@ -1,11 +1,8 @@
 import pytest
 import torch
 
+from common.load_meta_llama_weights import assign, load_weights_into_llama
 from llama2.model.llama2_model import Llama2Model
-from llama2.save_load_model.load_llama2_modelweights import (
-    assign,
-    load_weights_into_llama,
-)
 
 
 @pytest.fixture

@@ -16,7 +16,7 @@ from common.pretraining import (
 from common.tokenization import text_to_token_ids, token_ids_to_text
 
 from ..model.llama2_model import Llama2Model
-from ..model.llama2_tokenizer import LlamaTokenizer
+from ..model.llama2_tokenizer import Llama2Tokenizer
 
 DEFAULT_DATA_PATH = Path(__file__).resolve().with_name("the-verdict.txt")
 
@@ -28,12 +28,13 @@ LLAMA2_CONFIG_SMALL = {
     "n_heads": 12,
     "n_layers": 12,
     "hidden_dim": 2048,
+    "rope_base": 10_000.0,
     "dtype": torch.float32,
 }
 
 
-def _load_tokenizer(tokenizer_file: str | Path) -> LlamaTokenizer:
-    tokenizer = LlamaTokenizer(tokenizer_file)
+def _load_tokenizer(tokenizer_file: str | Path) -> Llama2Tokenizer:
+    tokenizer = Llama2Tokenizer(tokenizer_file)
     if tokenizer.vocab_size != LLAMA2_CONFIG_SMALL["vocab_size"]:
         raise ValueError(
             f"Tokenizer vocabulary has {tokenizer.vocab_size} entries; "

@@ -1,10 +1,8 @@
+from common.feedforward_swiglu import FeedForward
 from common.multi_head_attention import MultiHeadAttention
+from common.rms_normalization import RMSNorm
+from common.rope import RotaryEmbedding
 from common.transformer_block import TransformerBlock as SharedTransformerBlock
-
-from .feedforward_swiglu import FeedForward
-from .rms_normalization import RMSNorm
-from .rope import RotaryEmbedding
-
 
 # LLaMA supplies bias-free rotary attention, SwiGLU, and RMSNorm to the shared block.
 class TransformerBlock(SharedTransformerBlock):
@@ -12,17 +10,15 @@ class TransformerBlock(SharedTransformerBlock):
         emb_dim = cfg["emb_dim"]
         num_heads = cfg["n_heads"]
         if emb_dim <= 0 or num_heads <= 0 or emb_dim % num_heads != 0:
-            raise ValueError(
-                "Embedding dimension must be positive and divisible by a positive number of heads."
-            )
+            raise ValueError("Embedding dimension must be positive and divisible by a positive number of heads.")
 
         # Create components for the transformer block: attention, feed-forward network, and layer norms.
         rope = RotaryEmbedding(
             head_dim=emb_dim // num_heads,
+            theta_base=cfg.get("rope_base", 10_000),
             context_length=cfg["context_length"],
         )
 
-        
         attention = MultiHeadAttention(
             dim_in=emb_dim,
             dim_out=emb_dim,
@@ -35,19 +31,13 @@ class TransformerBlock(SharedTransformerBlock):
             rope=rope,
         )
 
-
-        feed_forward = FeedForward(cfg)
-        
         norm_eps = cfg.get("norm_eps", 1e-5)
-        norm1 = RMSNorm(emb_dim, eps=norm_eps, dtype=cfg["dtype"])
-        norm2 = RMSNorm(emb_dim, eps=norm_eps, dtype=cfg["dtype"])
-        
         
         # Initialize the shared transformer block with the specified components.
         super().__init__(
             attention=attention,
-            ff=feed_forward,
-            norm1=norm1,
-            norm2=norm2,
+            ff=FeedForward(cfg),
+            norm1=RMSNorm(emb_dim, eps=norm_eps, dtype=cfg["dtype"]),
+            norm2=RMSNorm(emb_dim, eps=norm_eps, dtype=cfg["dtype"]),
             drop_rate=0.0,
         )

@@ -69,11 +69,11 @@ class MultiHeadAttention(nn.Module):
             print(f"keys.shape: {keys.shape}, queries.shape: {queries.shape}, values.shape: {values.shape}")
             print(f"\nkeys: {keys} \nqueries: {queries} \nvalues: {values}")
 
-        # Step 2: Then we unroll the last dim.
-        # After the transpose operation, the shape of keys, queries, values will be (b, num_heads, num_tokens, head_dim).
-        keys = keys.transpose(1, 2)
-        queries = queries.transpose(1, 2)
-        values = values.transpose(1, 2)
+        # Step 2: Transpose keys, values, and queries
+        # This allows us to perform attention computation for each head independently.
+        keys = keys.transpose(1, 2)  # Shape: (b, num_heads, num_tokens, head_dim)
+        queries = queries.transpose(1, 2)  # Shape: (b, num_heads, num_tokens, head_dim)
+        values = values.transpose(1, 2)  # Shape: (b, num_heads, num_tokens, head_dim)
 
         if self.debug:
             print("Shape of keys, queries, values after transpose:")
@@ -85,7 +85,9 @@ class MultiHeadAttention(nn.Module):
             queries = self.rope(queries)
             keys = self.rope(keys)
 
-        attn_scores = queries @ keys.transpose(2, 3)
+        # Compute scaled dot-product attention (aka self-attention) with a causal mask
+        # Shape: (b, num_heads, num_tokens, num_tokens)
+        attn_scores = queries @ keys.transpose(2, 3) # Dot product for each head
 
         # Apply the causal mask to ensure that each position can only attend to previous positions (including itself)
         mask_bool = self.mask.bool()[:num_tokens, :num_tokens]

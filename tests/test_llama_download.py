@@ -3,7 +3,7 @@ from unittest.mock import Mock
 import pytest
 
 from llama2.model.llama2_model import Llama2Model
-from llama2.model.llama2_tokenizer import LlamaTokenizer
+from llama2.model.llama2_tokenizer import Llama2Tokenizer
 from llama2.save_load_model import load_llama2_modelweights as downloader
 
 
@@ -20,7 +20,7 @@ def test_download_uses_configured_hf_cache_without_loading_model(
     monkeypatch.setattr(downloader.constants, "HF_HUB_CACHE", str(cache_dir))
     monkeypatch.setattr(downloader, "snapshot_download", download)
     monkeypatch.setattr(Llama2Model, "__init__", model)
-    monkeypatch.setattr(LlamaTokenizer, "__init__", tokenizer)
+    monkeypatch.setattr(Llama2Tokenizer, "__init__", tokenizer)
 
     if instructionfinetuned:
         tokenizer_path, checkpoint_path = downloader.download_llama2(

@@ -24,15 +24,18 @@ from gpt2.finetuning_instruction.LoRA.lora_layer import LoRALayer
 class LinearWithLoRA(torch.nn.Module):
     def __init__(self, linear, rank, alpha):
         super().__init__()
-        self.linear = linear
+        self.linear = linear # original linear layer
         self.lora = LoRALayer(
-            linear.in_features, linear.out_features, rank, alpha,
+            linear.in_features, 
+            linear.out_features, 
+            rank, 
+            alpha,
             device=linear.weight.device,
             dtype=linear.weight.dtype,
         )
 
     def forward(self, x):
-        # combines standard Linear layer with the LoRA layer.
+        # combines original Linear layer with the learned LoRA layer.
         return self.linear(x) + self.lora(x)
 
 

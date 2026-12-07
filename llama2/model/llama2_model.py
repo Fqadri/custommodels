@@ -5,14 +5,12 @@ from common.generation import (
     generate_text_from_inputsample,
     generate_text_from_inputsample_with_sampling,
 )
+from common.load_meta_llama_weights import load_weights_into_llama
+from common.rms_normalization import RMSNorm
 from common.tokenization import text_to_token_ids, token_ids_to_text
 
-from ..save_load_model.load_llama2_modelweights import (
-    download_llama2,
-    load_weights_into_llama,
-)
-from .llama2_tokenizer import LlamaTokenizer
-from .rms_normalization import RMSNorm
+from ..save_load_model.load_llama2_modelweights import download_llama2
+from .llama2_tokenizer import Llama2Tokenizer
 from .transformer_block import TransformerBlock
 
 # Llama 1 and 2 model essentially are same with 2 supporting higher context length. When
@@ -59,13 +57,13 @@ LLAMA2_CONFIG_7B = {
     "n_heads": 32,
     "n_layers": 32,
     "hidden_dim": 11008,
+    "rope_base": 10_000.0,
     "dtype": torch.bfloat16,
 }
 
-
-def get_llama_model() -> tuple[Llama2Model, LlamaTokenizer]:
+def get_llama2_model() -> tuple[Llama2Model, Llama2Tokenizer]:
     tokenizer_file, _ = download_llama2()
-    tokenizer = LlamaTokenizer(str(tokenizer_file))
+    tokenizer = Llama2Tokenizer(str(tokenizer_file))
     if tokenizer.vocab_size != LLAMA2_CONFIG_7B["vocab_size"]:
         raise ValueError(
             f"Tokenizer vocabulary has {tokenizer.vocab_size} entries; "
@@ -75,14 +73,13 @@ def get_llama_model() -> tuple[Llama2Model, LlamaTokenizer]:
     model = Llama2Model(LLAMA2_CONFIG_7B)
     return model, tokenizer
 
-
-def get_llama_model_using_weights(
+def get_llama2_model_using_weights(
     instructionfinetuned: bool = False,
-) -> tuple[Llama2Model, LlamaTokenizer]:
+) -> tuple[Llama2Model, Llama2Tokenizer]:
     tokenizer_file, weight_file = download_llama2(
         instructionfinetuned=instructionfinetuned
     )
-    tokenizer = LlamaTokenizer(str(tokenizer_file))
+    tokenizer = Llama2Tokenizer(str(tokenizer_file))
     if tokenizer.vocab_size != LLAMA2_CONFIG_7B["vocab_size"]:
         raise ValueError(
             f"Tokenizer vocabulary has {tokenizer.vocab_size} entries; "
@@ -93,10 +90,9 @@ def get_llama_model_using_weights(
     load_weights_into_llama(model, LLAMA2_CONFIG_7B, weight_file)
     return model, tokenizer
 
-
 def run_llama2_model() -> None:
     torch.manual_seed(123)
-    model, tokenizer = get_llama_model_using_weights()
+    model, tokenizer = get_llama2_model_using_weights()
 
     total_params = sum(p.numel() for p in model.parameters())
     print(f"Total number of parameters: {total_params:,}")

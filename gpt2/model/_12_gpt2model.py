@@ -29,10 +29,10 @@ class GPT2Model(nn.Module):
         
         # Output layer to project back to vocabulary size. Since, final prediction (probabilities) is a token from the vocabulary.
         # Output Layer (also known as LM Head)
-        # self.output_layer.weight = self.token_embedding.weight   #WEIGHT TYING: Point the output layer weight directly to the token embedding weight matrix.
-
-        self.output_layer = nn.Linear(cfg["dim_model"], cfg["vocab_size"], bias = False, dtype=dtype)
-
+        self.output_layer = nn.Linear(cfg["dim_model"], cfg["vocab_size"], bias=False, dtype=dtype)
+        
+        #WEIGHT TYING: Point the output layer weight directly to the token embedding weight matrix.
+        self.output_layer.weight = self.token_embedding.weight
 
     # x shape: (b, num_tokens). Input that is batch of input sequences. Each sequence contains tokens
     # We have to do manual implementation of forward here because it involves transformer specific operations.

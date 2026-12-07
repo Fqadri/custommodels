@@ -11,7 +11,7 @@ The repository starts with a GPT-2 implementation covering attention, layer
 normalization, feed-forward networks, transformer blocks, greedy and sampled
 generation, pretrained-weight loading, and supervised instruction fine-tuning.
 
-### LLaMA 2
+### LLaMA 2 (7B and 13B retain MHA but 70B uses GQA)
 
 LLaMA 2 is assembled from the same shared attention and transformer-block
 components, with these changes from GPT-2:
@@ -20,17 +20,35 @@ components, with these changes from GPT-2:
 - **RMSNorm** replaces LayerNorm.
 - **SwiGLU** replaces the GELU feed-forward network.
 - Attention and feed-forward projections are **bias-free**.
+- Untied embedding weights — the input token embedding and output projection weights are separate, unlike GPT-2
+- FFN expansion is 2.69x (4,096 → 11,008) unlike GPT 2 which was 4x (768 → 3,072)
+
+### LLaMA 3 (same for both 8B and 70B)
+
+LLaMA 3 retains the same fundamental Transformer architecture as LLaMA 2, with these changes:
+- Grouped-Query Attention (GQA) is used across all model sizes, with 8 key/value heads. LLaMA 2 used GQA only in its larger variants.
+- Tokenizer vocabulary increases from 32,000 to 128,256 tokens, switching from SentencePiece to a TikToken-based tokenizer.
+- RoPE frequency base - increases from 10,000 to 500,000, facilitating longer context lengths. Hence, context length increases from 4,096 to 8,192 tokens (later extended to 128K in LLaMA 3.1)
+- FFN expansion is 3.5x (4,096 → 14,336)
+
+### Qwen 3 0.6B
+Compared to the original LLaMA 3 8B, Qwen3 0.6B retains the same fundamental Transformer architecture with these changes:
+- QK-Norm — applies RMSNorm independently to query and key vectors after linear projection and before RoPE.
+- Weight tying — shares the input token embedding and output LM head weights.
+- Independent attention head dimension — the combined query projection dimension (2,048) is larger than the embedding dimension (1,024).
+- RoPE frequence base — increases from 500,000 to 1,000,000 facilitating longer context lengths.
+- Larger vocabulary — embedding vocabulary size increases from 128,256 to 151,936.
 
 ## Structure
 
-- [common/](common/) - Shared causal attention, pre-norm transformer blocks,
-  generation, tokenizer helpers, and [training/evaluation](common/pretraining.py).
+- [common/](common/) - Shared causal attention, RoPE, RMSNorm, SwiGLU, pre-norm transformer blocks,
+  Meta checkpoint loading, generation, tokenizer helpers, and [training/evaluation](common/pretraining.py).
   Callers supply the model, tokenizer, context size, and corpus path.
 - [gpt2/](gpt2/) - Learned positional embeddings, LayerNorm, GELU, and a
   tiktoken byte-level BPE wrapper.
 - [llama2/](llama2/) - LLaMA 2 entry points and training workflows.
-  [model/](llama2/model/) contains the model, SentencePiece tokenizer, RoPE,
-  RMSNorm, SwiGLU, and bias-free transformer blocks.
+  [model/](llama2/model/) contains the model, SentencePiece tokenizer,
+  and bias-free transformer blocks.
   [save_load_model/](llama2/save_load_model/) handles checkpoint downloads and loading.
 - [tests/](tests/) - Component, generation, training, and checkpoint-loading tests.
 - [qwen3/](qwen3/) - Placeholder for a future model.
@@ -182,8 +200,10 @@ then performs greedy and sampled generation. It currently runs on CPU with
 bfloat16 weights. Allow roughly **27+ GiB of RAM**, plus runtime headroom:
 the current loader holds both the model and checkpoint in memory.
 
-[load_llama2_modelweights.py](llama2/save_load_model/load_llama2_modelweights.py) downloads and maps
-Meta's original `consolidated.00.pth` checkpoint layer by layer. It validates
+[load_llama2_modelweights.py](llama2/save_load_model/load_llama2_modelweights.py) downloads
+Meta's original `consolidated.00.pth` checkpoint, and the shared
+[load_meta_llama_weights.py](common/load_meta_llama_weights.py) maps it layer by layer
+(LLaMA 3 reuses the same loader). It validates
 layer counts and tensor shapes, copies parameters in place, and preserves
 the adjacent-pair Q/K layout used by our RoPE.
 
@@ -221,7 +241,7 @@ repository.
 
 For inference with Meta's already fine-tuned chat checkpoint, pass
 `instructionfinetuned=True` to
-[get_llama_model_using_weights](llama2/model/llama2_model.py) to select `Llama-2-7b-chat`.
+[get_llama2_model_using_weights](llama2/model/llama2_model.py) to select `Llama-2-7b-chat`.
 This loads existing weights; it does not run fine-tuning. The caller decides
 when to call `model.eval()`.
 
@@ -229,6 +249,26 @@ Chat weights do **not** automatically apply a chat template. Format a single
 user turn as `[INST] Your instruction [/INST]`. The tokenizer already prepends
 BOS (`<s>`) without appending EOS; do not add BOS twice. Plain prompts such as
 `Every effort moves you` are suitable for base-model text completion.
+
+## LLaMA 3
+
+[run_llama3_model](llama3/model/llama3_model.py) runs the same demo as LLaMA 2
+(prompt `"Every effort moves you"`, two greedy runs and one sampled run) using
+the LLaMA 3 8B checkpoint. Obtain access to
+[Meta's LLaMA 3 repository](https://huggingface.co/meta-llama/Meta-Llama-3-8B)
+(separate from LLaMA 2 access), then run:
+
+```powershell
+$env:HF_HOME = "D:\hf_cache"
+uv run hf auth login
+uv run python -X utf8 -u -c "from llama3.model.llama3_model import run_llama3_model; run_llama3_model()"
+```
+
+Pass `instructionfinetuned=True` to use `Meta-Llama-3-8B-Instruct`; sampling
+then stops on `<|eot_id|>`. The prompt is not wrapped in the LLaMA 3 chat template.
+
+Only Meta's `original/` files are downloaded (about 16 GB). It runs on CPU with
+bfloat16 weights; allow roughly **30+ GiB of RAM**.
 
 ## Checks
 

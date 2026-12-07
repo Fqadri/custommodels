@@ -2,8 +2,8 @@ from pathlib import Path
 
 import sentencepiece as spm
 
-
-class LlamaTokenizer:
+# Llama 2 used Google's SentencePiece tokenizer instead of OpenAI's BPE tokenizer based on the Tiktoken library
+class Llama2Tokenizer:
     def __init__(self, tokenizer_file: str | Path):
         sp = spm.SentencePieceProcessor()
         sp.load(str(tokenizer_file))

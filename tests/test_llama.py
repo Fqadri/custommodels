@@ -14,16 +14,16 @@ from common.generation import (
     generate_text_from_inputsample,
     generate_text_from_inputsample_with_sampling,
 )
+from common.feedforward_swiglu import FeedForward
 from common.multi_head_attention import MultiHeadAttention
+from common.rms_normalization import RMSNorm
 from common.tokenization import text_to_token_ids, token_ids_to_text
 from common.transformer_block import TransformerBlock as SharedTransformerBlock
 from llama2.model import llama2_model as demo
 from llama2.model import llama2_tokenizer
-from llama2.model.feedforward_swiglu import FeedForward
 from llama2.model.llama2_model import Llama2Model
-from llama2.model.llama2_tokenizer import LlamaTokenizer
-from llama2.model.rms_normalization import RMSNorm
-from llama2.model.rope import RotaryEmbedding
+from llama2.model.llama2_tokenizer import Llama2Tokenizer
+from common.rope import RotaryEmbedding
 from llama2.model.transformer_block import TransformerBlock
 from llama2.pretraining_eval import _pretraining_eval as pretraining_demo
 
@@ -52,7 +52,7 @@ def tokenizer_file(tmp_path_factory):
 @pytest.fixture
 def config(tokenizer_file):
     return {
-        "vocab_size": LlamaTokenizer(tokenizer_file).vocab_size,
+        "vocab_size": Llama2Tokenizer(tokenizer_file).vocab_size,
         "context_length": 8,
         "emb_dim": 16,
         "n_heads": 4,
@@ -75,7 +75,7 @@ def use_one_thread():
 def test_tokenizer_adds_bos_without_eos_and_works_with_common_helpers(
     tokenizer_file, text
 ):
-    tokenizer = LlamaTokenizer(tokenizer_file)
+    tokenizer = Llama2Tokenizer(tokenizer_file)
     raw = spm.SentencePieceProcessor(model_file=str(tokenizer_file))
     expected = [raw.bos_id(), *raw.encode(text, out_type=int)]
     tokens = text_to_token_ids(text, tokenizer)
@@ -97,11 +97,11 @@ def test_tokenizer_rejects_missing_special_tokens(monkeypatch):
         llama2_tokenizer.spm, "SentencePieceProcessor", Mock(return_value=processor)
     )
     with pytest.raises(ValueError, match="BOS and EOS"):
-        LlamaTokenizer("tokenizer.model")
+        Llama2Tokenizer("tokenizer.model")
 
 
 def test_pretraining_windows_accept_llama_tokenizer(tokenizer_file):
-    tokenizer = LlamaTokenizer(tokenizer_file)
+    tokenizer = Llama2Tokenizer(tokenizer_file)
     text = "Every effort moves you forward. Hello world. " * 3
     expected = torch.tensor(tokenizer.encode(text), dtype=torch.long)
     loader = training.create_dataloader_v1(
@@ -122,7 +122,7 @@ def test_llama_training_generates_epoch_end_samples(
     config, tokenizer_file, monkeypatch, capsys, trainer
 ):
     model = Llama2Model(config)
-    tokenizer = LlamaTokenizer(tokenizer_file)
+    tokenizer = Llama2Tokenizer(tokenizer_file)
     loader = training.create_dataloader_v1(
         "Every effort moves you forward. Hello world.",
         batch_size=1, context_size=4, stride=4, shuffle=False, tokenizer=tokenizer,
@@ -152,7 +152,7 @@ def test_shared_pretraining_trains_llama_from_supplied_corpus(
     config, tokenizer_file, tmp_path, monkeypatch, capsys
 ):
     model = Llama2Model(config)
-    tokenizer = LlamaTokenizer(tokenizer_file)
+    tokenizer = Llama2Tokenizer(tokenizer_file)
     data_path = tmp_path / "llama-corpus.txt"
     data_path.write_text("Hello world. " * 20, encoding="utf-8")
     monkeypatch.setattr(torch.cuda, "is_available", Mock(return_value=False))
@@ -253,7 +253,7 @@ def test_optimizer_updates_and_checkpoint_roundtrip(config, tmp_path):
 
 def test_shared_generation_runs_with_real_tokenizer(config, tokenizer_file):
     model = Llama2Model(config).eval()
-    tokenizer = LlamaTokenizer(tokenizer_file)
+    tokenizer = Llama2Tokenizer(tokenizer_file)
     inputs = text_to_token_ids("Hello world", tokenizer)
     first = generate_text_from_inputsample(model, inputs, 3, model.context_length)
     second = generate_text_from_inputsample(model, inputs, 3, model.context_length)
@@ -333,7 +333,7 @@ def test_pretraining_runner_trains_plots_and_generates(
     assert train.call_count == 1
     assert train.call_args.args[3] == 1
     assert train.call_args.kwargs["data_path"] == data_path
-    assert isinstance(train.call_args.kwargs["tokenizer"], LlamaTokenizer)
+    assert isinstance(train.call_args.kwargs["tokenizer"], Llama2Tokenizer)
     assert not torch.equal(before, model.tok_emb.weight)
     assert not model.training
     show.assert_called_once()
@@ -343,7 +343,7 @@ def test_pretraining_runner_trains_plots_and_generates(
     assert greedy.call_args.args[0] is sampled.call_args.args[0] is model
     assert greedy.call_args.kwargs["max_new_tokens"] == 15
     assert sampled.call_args.kwargs["context_size"] == config["context_length"]
-    assert sampled.call_args.kwargs["eos_id"] == LlamaTokenizer(tokenizer_file).eos_id
+    assert sampled.call_args.kwargs["eos_id"] == Llama2Tokenizer(tokenizer_file).eos_id
     output = capsys.readouterr().out
     assert "Generated text:\n" in output
     assert "Generated text with greedy decoding:" in output
@@ -355,7 +355,7 @@ def test_pretraining_defaults_to_ten_epochs_and_its_local_corpus(
 ):
     monkeypatch.chdir(tmp_path)
     model = Llama2Model(config)
-    tokenizer = LlamaTokenizer(tokenizer_file)
+    tokenizer = Llama2Tokenizer(tokenizer_file)
     train = Mock(return_value=([1.0], [1.0], [8], tokenizer))
     monkeypatch.setattr(torch.cuda, "is_available", Mock(return_value=False))
     monkeypatch.setattr(pretraining_demo, "LLAMA2_CONFIG_SMALL", config)
