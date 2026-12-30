@@ -33,9 +33,9 @@ LLaMA 3 retains the same fundamental Transformer architecture as LLaMA 2, with t
 
 ### Qwen 3 0.6B
 Compared to the original LLaMA 3 8B, Qwen3 0.6B retains the same fundamental Transformer architecture with these changes:
+- Independent attention head dimension — Each head instead of getting derived 1024 (dim-model/embedding size) / 16 (attention heads) which is 64, it gets 128. This gives each head more room without making the rest of the model wider.
 - QK-Norm — applies RMSNorm independently to query and key vectors after linear projection and before RoPE.
 - Weight tying — shares the input token embedding and output LM head weights.
-- Independent attention head dimension — the combined query projection dimension (2,048) is larger than the embedding dimension (1,024).
 - RoPE frequence base — increases from 500,000 to 1,000,000 facilitating longer context lengths.
 - Larger vocabulary — embedding vocabulary size increases from 128,256 to 151,936.
 
